@@ -118,3 +118,25 @@ class SaglikRandevusu(TemelRandevu):
             f"{self.hizmet_turu:<27} | {self.ucret:>7.2f} TL | {self.durum}"
         )
 
+
+def randevulari_yukle():
+    """JSON dosyasından kayıtları okur; dosya yoksa veya hatalıysa boş liste döner."""
+    if not DOSYA_YOLU.exists():
+        return []
+    try:
+        with DOSYA_YOLU.open("r", encoding="utf-8") as f:
+            veriler = json.load(f)
+        return [SaglikRandevusu.from_dict(k) for k in veriler]
+    except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError) as hata:
+        print(f"[UYARI] Kayıtlar okunurken hata oluştu: {hata}")
+        return []
+
+
+def randevulari_kaydet(randevular):
+    """Randevu listesini JSON dosyasına kaydeder."""
+    try:
+        with DOSYA_YOLU.open("w", encoding="utf-8") as f:
+            json.dump([r.to_dict() for r in randevular], f, ensure_ascii=False, indent=4)
+    except (OSError, TypeError) as hata:
+        print(f"[HATA] Kayıtlar dosyaya yazılamadı: {hata}")
+
