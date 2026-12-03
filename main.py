@@ -241,3 +241,50 @@ def randevu_ekle(randevular):
 def randevulari_listele(randevular):
     tablo_yazdir(randevular, "TÜM RANDEVULAR")
 
+
+def randevu_ara(randevular):
+    aranan = input("\nAranacak Müşteri Adı: ").strip()
+    if not aranan:
+        print("[UYARI] Arama için bir isim girmelisiniz.")
+        return
+    sorgu = turkce_kucult(aranan)
+    sonuclar = [r for r in randevular if sorgu in turkce_kucult(r.musteri_adi)]
+    tablo_yazdir(sonuclar, f"'{aranan}' ARAMA SONUÇLARI")
+
+
+def aktif_randevu_guncelle(randevular, islem_turu):
+    aktifler = [r for r in randevular if r.durum == DURUM_AKTIF]
+    if not aktifler:
+        print("[BİLGİ] İşlem yapılabilecek aktif randevu bulunmuyor.")
+        return
+
+    baslik = "İPTAL EDİLEBİLECEK RANDEVULAR" if islem_turu == "iptal" else "TAMAMLANABİLECEK RANDEVULAR"
+    tablo_yazdir(aktifler, baslik)
+
+    try:
+        hedef_id = int(input("Randevu ID giriniz: ").strip())
+    except ValueError:
+        print("[UYARI] Randevu ID sayısal olmalıdır.")
+        return
+
+    randevu = next((r for r in randevular if r.randevu_id == hedef_id), None)
+    if randevu is None:
+        print(f"[UYARI] ID {hedef_id} bulunamadı.")
+        return
+
+    basarili = randevu.iptal_et() if islem_turu == "iptal" else randevu.tamamla()
+    if not basarili:
+        print(f"[UYARI] Bu randevu zaten '{randevu.durum}' durumunda.")
+        return
+
+    randevulari_kaydet(randevular)
+    print(f"[BAŞARILI] ID {hedef_id} ({randevu.musteri_adi}) -> {randevu.durum}")
+
+
+def randevu_iptal_et(randevular):
+    aktif_randevu_guncelle(randevular, "iptal")
+
+
+def randevu_tamamla(randevular):
+    aktif_randevu_guncelle(randevular, "tamamla")
+
