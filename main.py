@@ -288,3 +288,106 @@ def randevu_iptal_et(randevular):
 def randevu_tamamla(randevular):
     aktif_randevu_guncelle(randevular, "tamamla")
 
+
+def gelir_kar_hesapla(randevular):
+    tamamlananlar = [r for r in randevular if r.durum == DURUM_TAMAMLANDI]
+    print("\n" + "=" * 85)
+    print(" GELİR VE KÂR RAPORU")
+    print("=" * 85)
+
+    if not tamamlananlar:
+        print(" Henüz tamamlanmış randevu bulunmamaktadır.")
+        print("=" * 85)
+        return
+
+    # NumPy ile tamamlanan hizmetlerin ortalama ücretini hesaplama
+    ortalama_ucret = float(np.mean(np.array([r.ucret for r in tamamlananlar], dtype=float)))
+
+    # Pandas ile hizmet türlerine göre gelir ve kâr tablosu oluşturma
+    df = pd.DataFrame(
+        [
+            {
+                "Hizmet Türü": r.hizmet_turu,
+                "Ücret": r.ucret,
+                "Maliyet": r.maliyet,
+                "Kâr": r.kar_hesapla(),
+            }
+            for r in tamamlananlar
+        ]
+    )
+
+    ozet_tablo = (
+        df.groupby("Hizmet Türü", as_index=False)
+        .agg(
+            Adet=("Ücret", "count"),
+            Gelir=("Ücret", "sum"),
+            Maliyet=("Maliyet", "sum"),
+            Kar=("Kâr", "sum"),
+        )
+        .sort_values(by="Gelir", ascending=False)
+    )
+    ozet_tablo["Kâr (%)"] = ((ozet_tablo["Kar"] / ozet_tablo["Gelir"]) * 100).round(2)
+
+    toplam_gelir = float(df["Ücret"].sum())
+    toplam_kar = float(df["Kâr"].sum())
+    kar_yuzdesi = (toplam_kar / toplam_gelir) * 100 if toplam_gelir > 0 else 0.0
+
+    print(f" Tamamlanan Randevu Sayısı      : {len(tamamlananlar)}")
+    print(f" Toplam Gelir                   : {toplam_gelir:,.2f} TL")
+    print(f" Toplam Net Kâr                 : {toplam_kar:,.2f} TL")
+    print(f" Genel Kâr Yüzdesi              : %{kar_yuzdesi:.2f}")
+    print(f" Ortalama Hizmet Ücreti (NumPy) : {ortalama_ucret:,.2f} TL")
+    print("-" * 85)
+    print(" Hizmet Türüne Göre Dağılım (Pandas):\n")
+    print(ozet_tablo.to_string(index=False))
+    print("=" * 85)
+
+
+def menuyu_goster():
+    print("\n" + "=" * 46)
+    print("  SAĞLIKLI YAŞAM KOMPLEKSİ - RANDEVU SİSTEMİ")
+    print("=" * 46)
+    print("  1. Randevu Ekle")
+    print("  2. Randevuları Listele")
+    print("  3. Randevu Ara (Müşteri Adına Göre)")
+    print("  4. Randevu İptal Et")
+    print("  5. Randevu Tamamla")
+    print("  6. Gelir / Kâr Hesapla")
+    print("  0. Çıkış")
+    print("=" * 46)
+
+
+def uygulamayi_calistir():
+    randevular = randevulari_yukle()
+    print(f"[SİSTEM] {len(randevular)} randevu kaydı yüklendi.")
+
+    while True:
+        menuyu_goster()
+        try:
+            secim = input("Seçiminiz (0-6): ").strip()
+            if secim == "1":
+                randevu_ekle(randevular)
+            elif secim == "2":
+                randevulari_listele(randevular)
+            elif secim == "3":
+                randevu_ara(randevular)
+            elif secim == "4":
+                randevu_iptal_et(randevular)
+            elif secim == "5":
+                randevu_tamamla(randevular)
+            elif secim == "6":
+                gelir_kar_hesapla(randevular)
+            elif secim == "0":
+                randevulari_kaydet(randevular)
+                print("Veriler kaydedildi. İyi günler!")
+                break
+            else:
+                print("[UYARI] Lütfen 0 ile 6 arasında geçerli bir seçim yapınız.")
+        except (EOFError, KeyboardInterrupt):
+            print("\n[BİLGİ] Program kapatılıyor...")
+            randevulari_kaydet(randevular)
+            break
+
+
+if __name__ == "__main__":
+    uygulamayi_calistir()
