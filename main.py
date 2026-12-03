@@ -140,3 +140,104 @@ def randevulari_kaydet(randevular):
     except (OSError, TypeError) as hata:
         print(f"[HATA] Kayıtlar dosyaya yazılamadı: {hata}")
 
+
+def turkce_kucult(metin):
+    return metin.replace("İ", "i").replace("I", "ı").lower().strip()
+
+
+def tarih_dogrula(tarih_str):
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(tarih_str.strip(), fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return None
+
+
+def saat_dogrula(saat_str):
+    temiz = saat_str.strip()
+    if temiz.isdigit():
+        saat = int(temiz)
+        return f"{saat:02d}:00" if 9 <= saat <= 20 else None
+    try:
+        zaman = datetime.strptime(temiz, "%H:%M")
+        if zaman.minute == 0 and 9 <= zaman.hour <= 20:
+            return zaman.strftime("%H:%M")
+    except ValueError:
+        pass
+    return None
+
+
+def cakisma_var_mi(randevular, tarih, saat):
+    return any(
+        r.tarih == tarih and r.saat == saat and r.durum == DURUM_AKTIF
+        for r in randevular
+    )
+
+
+def tablo_yazdir(randevular, baslik):
+    print("\n" + "=" * 100)
+    print(f" {baslik} ({len(randevular)} kayıt)")
+    print("=" * 100)
+    if not randevular:
+        print(" Gösterilecek kayıt bulunamadı.")
+    else:
+        for r in sorted(randevular, key=lambda x: (x.tarih, x.saat, x.randevu_id)):
+            print(f" {r}")
+    print("=" * 100)
+
+
+def randevu_ekle(randevular):
+    print("\n--- YENİ RANDEVU EKLE ---")
+    musteri_adi = input("Müşteri Adı Soyadı: ").strip()
+    if len(musteri_adi) < 2:
+        print("[UYARI] Müşteri adı en az 2 karakter olmalıdır.")
+        return
+
+    tarih = tarih_dogrula(input("Tarih (YYYY-AA-GG veya GG.AA.YYYY): "))
+    if tarih is None:
+        print("[UYARI] Geçersiz tarih formatı! Örn: 2026-12-10 veya 10.12.2026")
+        return
+
+    saat = saat_dogrula(input("Saat (09:00 - 20:00 arası saat başı, örn 14:00): "))
+    if saat is None:
+        print("[UYARI] Randevular 09:00 - 20:00 arasında 1 saatlik tam saat dilimlerinde alınır.")
+        return
+
+    if cakisma_var_mi(randevular, tarih, saat):
+        print(f"[UYARI] {tarih} {saat} için zaten aktif bir randevu mevcut!")
+        return
+
+    hizmet_listesi = list(HIZMETLER.keys())
+    print("\nHizmetler:")
+    for i, ad in enumerate(hizmet_listesi, start=1):
+        print(f"  {i}. {ad:<30} ({HIZMETLER[ad]['ucret']:.2f} TL)")
+
+    try:
+        secim = int(input("Hizmet numarası seçiniz: ").strip())
+        if not (1 <= secim <= len(hizmet_listesi)):
+            print("[UYARI] Geçerli bir hizmet numarası giriniz.")
+            return
+    except ValueError:
+        print("[UYARI] Lütfen sayısal bir değer giriniz.")
+        return
+
+    hizmet = hizmet_listesi[secim - 1]
+    yeni_id = max((r.randevu_id for r in randevular), default=0) + 1
+    yeni = SaglikRandevusu(
+        randevu_id=yeni_id,
+        musteri_adi=musteri_adi,
+        tarih=tarih,
+        saat=saat,
+        hizmet_turu=hizmet,
+        ucret=HIZMETLER[hizmet]["ucret"],
+        maliyet=HIZMETLER[hizmet]["maliyet"],
+    )
+    randevular.append(yeni)
+    randevulari_kaydet(randevular)
+    print(f"[BAŞARILI] Randevu eklendi -> {yeni}")
+
+
+def randevulari_listele(randevular):
+    tablo_yazdir(randevular, "TÜM RANDEVULAR")
+
